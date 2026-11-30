@@ -509,80 +509,86 @@ def email_unsubscribe_url(alert_id):
 
 
 def build_email_html(matches, category, intent, district_names, unsubscribe_url=None, results_url=None):
-    category_lv = CATEGORY_NAMES.get(category, "sludinājumi")
-    intent_lv = "pārdošanā" if intent == "buy" else "īrei"
-    icon = CATEGORY_ICONS.get(category, "🏠")
-    items_html = ""
-    safe_district_names = escape_html(district_names)
-    unsubscribe_footer = ""
-    if unsubscribe_url:
-        unsubscribe_footer = (
-            f'<a href="{escape_html(unsubscribe_url)}" style="color:#f5a623;">'
-            'Atteikties no šī paziņojuma</a>'
-        )
-    visible_matches = matches[:10] if results_url else matches
-    for match in visible_matches:
-        rooms_str = clean_text(match['rooms']) if match['rooms'] is not None else "Nav"
-        source = match.get('source', 'SS.lv')
-        source_badge = "City24" if source == "City24.lv" else clean_text(source or "SS.lv")
-        address = clean_text(match.get('street') or 'Nav')
-        city_name = clean_text(match.get('city_name', '')) if source == "City24.lv" else ""
-        heading = f"{address}, {city_name} [{source_badge}]" if city_name else f"{address} [{source_badge}]"
-        price = match.get('price')
-        area = match.get('area')
-        safe_heading = escape_html(heading)
-        safe_rooms = escape_html(rooms_str)
-        safe_floor = escape_html(match.get('floor') or 'Nav')
-        safe_url = escape_html(match.get('url') or '#')
-        property_rows = []
+    font = "font-family:Arial,Helvetica,sans-serif;"
+    normal = f"{font}font-size:15px;line-height:22px;color:#242424;"
+    muted = f"{font}font-size:14px;line-height:21px;color:#565656;"
+    link_style = f"{font}font-size:14px;line-height:21px;color:#874800;text-decoration:underline;"
+    count = len(matches)
+    heading = "1 jauns sludinājums" if count == 1 else f"{count} jauni sludinājumi"
+    context = escape_html(district_names or CATEGORY_NAMES.get(category, "Sludinājumi"))
+    unsubscribe = (
+        f'<p style="margin:6px 0 0;"><a href="{escape_html(unsubscribe_url)}" style="{link_style}">'
+        'Atteikties no šī paziņojuma</a></p>' if unsubscribe_url else ""
+    )
+    items = []
+    for match in matches[:10] if results_url else matches:
+        title = clean_text(match.get("street") or match.get("title") or "Sludinājums")
+        if category != "auto" and match.get("city_name"):
+            title += ", " + clean_text(match["city_name"])
+        details = []
         if category == "auto":
             data = match["auto_data"]
-            property_rows = [("Gads", data["year"])]
-            if data["liters"] is not None:
-                property_rows.append(("Tilpums", f'{data["liters"]} l'))
-            if data["mileage"] is not None:
-                property_rows.append(("Nobraukums", f'{data["mileage"]:,} km'.replace(",", " ")))
-        elif category in RESIDENTIAL_CATEGORIES:
-            property_rows = [("Istabas", safe_rooms), ("Stāvs", safe_floor)]
-        if category != "auto":
-            property_rows.extend([("Cena/m²", format_price_per_sqm(price, area)), ("Platība", format_area(area))])
-        detail_rows = "".join(f'<tr><td style="color:#888">{label}</td><td>{value}</td></tr>' for label, value in property_rows)
-        items_html += f"""
-        <div style="background:#fff;border:1px solid #f0ece4;border-radius:12px;padding:20px 18px;margin:0 auto 14px auto;max-width:520px;text-align:center;">
-            <p style="font-size:15px;font-weight:700;color:#1a1a1a;margin:0 0 12px 0;line-height:1.35;">{icon} {safe_heading}</p>
-            <table style="margin:0 auto;border-collapse:collapse;text-align:left;">
-                <tr><td style="color:#888;font-size:13px;padding:4px 18px 4px 0;">Cena</td><td style="font-size:13px;font-weight:600;color:#1a1a1a;padding:4px 0;">{format_price(price)}</td></tr>
-                {detail_rows}
-            </table>
-            <a href="{safe_url}" style="display:inline-block;margin-top:10px;padding:8px 16px;background:#f5a623;color:#fff;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600;">Skatīt sludinājumu →</a>
-        </div>
-        """
-    results_link = (
-        f'<p><a href="{escape_html(results_url)}" style="color:#9a5700;font-weight:700;">Skatīt visus sludinājumus →</a></p>'
-        if results_url else ""
-    )
+            if data.get("year") and str(data["year"]) not in title:
+                details.append(str(data["year"]))
+            if data.get("liters") is not None:
+                details.append(f'{data["liters"]:.1f} l'.replace(".", ","))
+            if data.get("mileage") is not None:
+                details.append(f'{data["mileage"]:,} km'.replace(",", " "))
+        else:
+            if match.get("rooms") and category in RESIDENTIAL_CATEGORIES:
+                details.append(f'{match["rooms"]} ist.')
+            if match.get("area") is not None:
+                details.append(format_area(match["area"]))
+                unit_price = format_price_per_sqm(match.get("price"), match["area"])
+                if unit_price != "Nav":
+                    details.append(unit_price)
+            if match.get("floor") and category in RESIDENTIAL_CATEGORIES:
+                details.append(f'Stāvs: {match["floor"]}')
+        details.append("City24" if match.get("source") == "City24.lv" else "SS.lv")
+        price = format_price(match.get("price"))
+        url = escape_html(match.get("url") or "#")
+        items.append(f"""
+            <tr><td style="padding:14px 0;border-top:1px solid #e7e7e7;{normal}">
+              <p style="margin:0 0 4px;{normal}font-weight:700;">{escape_html(title)}</p>
+              <p style="margin:0 0 3px;{normal}font-weight:700;">{escape_html(price)}</p>
+              <p style="margin:0 0 6px;{muted}">{escape_html(" · ".join(details))}</p>
+              <a href="{url}" style="{link_style}">Skatīt sludinājumu →</a>
+            </td></tr>
+        """)
+    results = ""
+    if results_url:
+        more = f"Rādīti 10 no {count}. " if count > 10 else ""
+        results = (
+            f'<tr><td style="padding:14px 0;border-top:1px solid #e7e7e7;{muted}">'
+            f'{more}<a href="{escape_html(results_url)}" style="{link_style}font-weight:700;">'
+            'Skatīt visus sludinājumus →</a></td></tr>'
+        )
     return f"""
     <!DOCTYPE html>
-    <html>
-    <head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head>
-    <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fffdf9;margin:0;padding:20px;">
-        <div style="max-width:560px;margin:0 auto;">
-            <div style="text-align:center;margin-bottom:24px;">
-                <h1 style="font-size:22px;font-weight:700;color:#1a1a1a;margin:0;">Jauni {category_lv} {intent_lv}</h1>
-                <p style="color:#888;font-size:14px;margin-top:6px;">📍 {safe_district_names}</p>
-                <p>Atrasti {len(matches)} atbilstoši sludinājumi.</p>
-                {results_link}
-                <p style="font-size:12px;">{unsubscribe_footer}</p>
-            </div>
-            {items_html}
-            <div style="text-align:center;margin-top:24px;padding-top:16px;border-top:1px solid #f0ece4;">
-                {results_link}
-                <p style="color:#bbb;font-size:11px;">{unsubscribe_footer}</p>
-            </div>
-        </div>
+    <html lang="lv">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <style>a[x-apple-data-detectors] {{ color:inherit!important; text-decoration:none!important; }}</style>
+    </head>
+    <body style="margin:0;background:#ffffff;-webkit-text-size-adjust:100%;{normal}">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+        <tr><td align="center" style="padding:0 16px;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;border-collapse:collapse;text-align:left;">
+            <tr><td style="padding:16px 0;{normal}">
+              <h1 style="margin:0 0 4px;{font}font-size:21px;line-height:27px;color:#242424;">{heading}</h1>
+              <p style="margin:0;{muted}">{context}</p>
+              {unsubscribe}
+            </td></tr>
+            {"".join(items)}
+            {results}
+          </table>
+        </td></tr>
+      </table>
     </body>
     </html>
     """
+
 
 def normalize_int(value):
     if value is None:
@@ -1377,7 +1383,7 @@ def process_user(user, full_scan=False, source_listings_by_district=None):
             if not current.data:
                 logging.info("Email alert was deactivated before delivery")
                 return
-            subject = f"Jauni {category_lv} {intent_lv} — {district_names}"
+            subject = f"{district_names or category_lv}: {'1 jauns sludinājums' if len(matches) == 1 else f'{len(matches)} jauni sludinājumi'}"
             save_listings_to_db(user, matches, district_names, required=True)
             unsubscribe_url = email_unsubscribe_url(user["id"])
             results_url = unsubscribe_url.replace("/unsubscribe#", "/results#")

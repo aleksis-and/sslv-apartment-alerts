@@ -88,10 +88,22 @@ class SharedLatestFetchTests(unittest.TestCase):
                                        "https://pazinojumi.lv/unsubscribe#token=test",
                                        "https://pazinojumi.lv/results#token=test")
         self.assertEqual(body.count("Skatīt sludinājumu →"), 10)
-        self.assertIn("Atrasti 63", body)
-        self.assertIn("/results#token=test", body)
+        self.assertIn("63 jauni sludinājumi", body)
+        self.assertIn("Rādīti 10 no 63", body)
+        self.assertEqual(body.count("/results#token=test"), 1)
+        self.assertEqual(body.count("/unsubscribe#token=test"), 1)
         self.assertLess(body.index("Atteikties no šī"), body.index("Skatīt sludinājumu →"))
         self.assertLess(len(body.encode("utf-8")), 80000)
+
+    def test_single_auto_email_uses_compact_details_and_singular_heading(self):
+        listing = {"street": "Volkswagen Tiguan · 2019", "price": 16590,
+                   "url": "https://www.ss.lv/msg/example.html",
+                   "auto_data": {"year": 2019, "liters": 2, "mileage": 119000}}
+        body = monitor.build_email_html([listing], "auto", "buy", "Volkswagen Tiguan")
+        self.assertIn("1 jauns sludinājums", body)
+        self.assertIn("2,0 l · 119 000 km · SS.lv", body)
+        self.assertNotIn("🏠", body)
+        self.assertEqual(body.count("2019"), 1)
 
     def test_auto_initial_scan_reads_following_pages_without_duplicates(self):
         base = "/lv/transport/cars/volkswagen/tiguan/sell/"
