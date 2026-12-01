@@ -513,6 +513,7 @@ def build_email_html(matches, category, intent, district_names, unsubscribe_url=
     normal = f"{font}font-size:15px;line-height:22px;color:#242424;"
     muted = f"{font}font-size:14px;line-height:21px;color:#565656;"
     link_style = f"{font}font-size:14px;line-height:21px;color:#874800;text-decoration:underline;"
+    button_style = f"{font}display:inline-block;background:#ffc04d;border-radius:8px;padding:11px 16px;font-size:14px;line-height:22px;font-weight:700;color:#292016;text-decoration:none;"
     count = len(matches)
     heading = "1 jauns sludinājums" if count == 1 else f"{count} jauni sludinājumi"
     context = escape_html(district_names or CATEGORY_NAMES.get(category, "Sludinājumi"))
@@ -548,18 +549,22 @@ def build_email_html(matches, category, intent, district_names, unsubscribe_url=
         price = format_price(match.get("price"))
         url = escape_html(match.get("url") or "#")
         items.append(f"""
-            <tr><td style="padding:14px 0;border-top:1px solid #e7e7e7;{normal}">
-              <p style="margin:0 0 4px;{normal}font-weight:700;">{escape_html(title)}</p>
-              <p style="margin:0 0 3px;{normal}font-weight:700;">{escape_html(price)}</p>
-              <p style="margin:0 0 6px;{muted}">{escape_html(" · ".join(details))}</p>
-              <a href="{url}" style="{link_style}">Skatīt sludinājumu →</a>
+            <tr><td style="padding:0 0 12px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr><td bgcolor="#ffffff" style="border:1px solid #e8e3d9;border-radius:8px;padding:16px;{normal}">
+                  <p style="margin:0 0 4px;{normal}font-weight:700;">{escape_html(title)}</p>
+                  <p style="margin:0 0 4px;{normal}font-size:18px;font-weight:700;">{escape_html(price)}</p>
+                  <p style="margin:0 0 12px;{muted}">{escape_html(" · ".join(details))}</p>
+                  <a href="{url}" style="{button_style}">Rādīt sludinājumu →</a>
+                </td></tr>
+              </table>
             </td></tr>
         """)
     results = ""
     if results_url:
         more = f"Rādīti 10 no {count}. " if count > 10 else ""
         results = (
-            f'<tr><td style="padding:14px 0;border-top:1px solid #e7e7e7;{muted}">'
+            f'<tr><td style="padding:4px 0 12px;{muted}">'
             f'{more}<a href="{escape_html(results_url)}" style="{link_style}font-weight:700;">'
             'Skatīt visus sludinājumus →</a></td></tr>'
         )
@@ -571,17 +576,17 @@ def build_email_html(matches, category, intent, district_names, unsubscribe_url=
       <meta name="viewport" content="width=device-width,initial-scale=1">
       <style>a[x-apple-data-detectors] {{ color:inherit!important; text-decoration:none!important; }}</style>
     </head>
-    <body style="margin:0;background:#ffffff;-webkit-text-size-adjust:100%;{normal}">
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+    <body style="margin:0;background:#faf9f6;-webkit-text-size-adjust:100%;{normal}">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#faf9f6" style="border-collapse:collapse;">
         <tr><td align="center" style="padding:0 16px;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;border-collapse:collapse;text-align:left;">
             <tr><td style="padding:16px 0;{normal}">
               <h1 style="margin:0 0 4px;{font}font-size:21px;line-height:27px;color:#242424;">{heading}</h1>
               <p style="margin:0;{muted}">{context}</p>
-              {unsubscribe}
             </td></tr>
             {"".join(items)}
             {results}
+            <tr><td style="border-top:1px solid #e8e3d9;padding:8px 0 20px;{muted}">{unsubscribe}</td></tr>
           </table>
         </td></tr>
       </table>

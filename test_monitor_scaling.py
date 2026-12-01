@@ -87,12 +87,13 @@ class SharedLatestFetchTests(unittest.TestCase):
         body = monitor.build_email_html([listing] * 63, "auto", "buy", "Tiguan",
                                        "https://pazinojumi.lv/unsubscribe#token=test",
                                        "https://pazinojumi.lv/results#token=test")
-        self.assertEqual(body.count("Skatīt sludinājumu →"), 10)
+        self.assertEqual(body.count("Rādīt sludinājumu →"), 10)
         self.assertIn("63 jauni sludinājumi", body)
         self.assertIn("Rādīti 10 no 63", body)
         self.assertEqual(body.count("/results#token=test"), 1)
         self.assertEqual(body.count("/unsubscribe#token=test"), 1)
-        self.assertLess(body.index("Atteikties no šī"), body.index("Skatīt sludinājumu →"))
+        self.assertLess(body.rindex("Rādīt sludinājumu →"), body.index("Atteikties no šī"))
+        self.assertLess(body.index("/results#token=test"), body.index("/unsubscribe#token=test"))
         self.assertLess(len(body.encode("utf-8")), 80000)
 
     def test_single_auto_email_uses_compact_details_and_singular_heading(self):
@@ -102,6 +103,8 @@ class SharedLatestFetchTests(unittest.TestCase):
         body = monitor.build_email_html([listing], "auto", "buy", "Volkswagen Tiguan")
         self.assertIn("1 jauns sludinājums", body)
         self.assertIn("2,0 l · 119 000 km · SS.lv", body)
+        self.assertIn('href="https://www.ss.lv/msg/example.html"', body)
+        self.assertIn("Rādīt sludinājumu →", body)
         self.assertNotIn("🏠", body)
         self.assertEqual(body.count("2019"), 1)
 
